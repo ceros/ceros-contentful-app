@@ -14,5 +14,3 @@ export const BUILT_FUNCTION = path.join(BUILD_DIR, 'functions/ceros-api.js')
 export const APP_MANIFEST = path.join(REPO_ROOT, 'contentful-app-manifest.json')
 
 export const cerosEnv = (): string => process.env.E2E_CEROS_ENV?.trim() || 'latest'
-export const cerosApiKey = (): string | undefined =>
-  process.env.E2E_CEROS_API_KEY?.trim() || undefined

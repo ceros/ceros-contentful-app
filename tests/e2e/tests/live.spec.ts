@@ -1,5 +1,4 @@
 import type { EmbedStyle } from '@ceros/snippets'
-import { cerosApiKey } from '@constants/env'
 import { TIMEOUTS } from '@constants/timeouts'
 import { expect, liveTest as test } from '@fixtures/fixtures'
 
@@ -49,16 +48,4 @@ test('says when Ceros rejects the API key', async ({ contentful, app }) => {
   await contentful.openEntry()
   await app.button('Browse Experiences').click()
   await expect(app.text(/Ceros API key is invalid/)).toBeVisible()
-})
-
-test('browses the folders of the account', async ({ contentful, app }) => {
-  test.skip(!cerosApiKey(), 'E2E_CEROS_API_KEY is not set')
-  await contentful.openEntry()
-  await app.button('Browse Experiences').click()
-  await expect(app.picker.folder('Analytics Experiences')).toBeVisible()
-  await app.picker.folder('Analytics Experiences').click()
-  await app.picker.card('Analytics Test Experience').first().click()
-  await app.insert('fullHeight')
-  await expect(app.button('Unlink Experience')).toBeVisible()
-  expect(contentful.saved.headline).toBe('Analytics Test Experience')
 })

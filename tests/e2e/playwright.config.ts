@@ -32,8 +32,6 @@ export default defineConfig({
     {
       name: 'live',
       testMatch: LIVE,
-      // These specs can hold a real API key, and CI reports in this repository are public.
-      use: { trace: process.env.CI ? 'off' : 'retain-on-failure' },
       timeout: CONFIG_TIMEOUTS.LIVE_TEST,
       expect: { timeout: TIMEOUTS.MEDIUM },
     },

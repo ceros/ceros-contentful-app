@@ -17,10 +17,10 @@ entry fields, saves, the install hooks and the content management calls.
 
 There are two Playwright projects:
 
-| Project   | Ceros                     | Network and secrets                  |
-| --------- | ------------------------- | ------------------------------------ |
-| `stubbed` | `ceros/stub-ceros.ts`     | none; other requests are refused     |
-| `live`    | the Ceros dev environment | public pages; the picker needs a key |
+| Project   | Ceros                     | Network and secrets              |
+| --------- | ------------------------- | -------------------------------- |
+| `stubbed` | `ceros/stub-ceros.ts`     | none; other requests are refused |
+| `live`    | the Ceros dev environment | public pages only, no secret     |
 
 `stubbed` covers the behaviour, including the failures. `live` shows that the stubs still
 match the real embed codes, manifest and scripts. The app only knows the production host
@@ -46,10 +46,9 @@ npm run test:stubbed
 
 The tests use `build/`, so build again after a change to the app.
 
-| Variable            | Default  | Purpose                                                    |
-| ------------------- | -------- | ---------------------------------------------------------- |
-| `E2E_CEROS_ENV`     | `latest` | The Ceros dev environment for `live`.                      |
-| `E2E_CEROS_API_KEY` | none     | A key for it. Without it, the live picker test is skipped. |
+| Variable        | Default  | Purpose                               |
+| --------------- | -------- | ------------------------------------- |
+| `E2E_CEROS_ENV` | `latest` | The Ceros dev environment for `live`. |
 
 ## Known failure
 

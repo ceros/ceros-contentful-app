@@ -58,7 +58,6 @@ jobs:
         working-directory: tests/e2e
         env:
           E2E_CEROS_ENV: ${{ inputs.ceros_env || 'latest' }}
-          E2E_CEROS_API_KEY: ${{ matrix.project == 'live' && secrets.E2E_CEROS_API_KEY || '' }}
         run: npm test -- --project=${{ matrix.project }} --reporter=list,html
 
       - name: Upload Playwright report

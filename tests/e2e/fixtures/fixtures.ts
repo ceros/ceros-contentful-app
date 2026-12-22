@@ -2,7 +2,7 @@ import { test as base, expect } from '@playwright/test'
 import { LiveCeros } from '@ceros/live-ceros'
 import { StubCeros, VALID_API_KEY } from '@ceros/stub-ceros'
 import type { CerosUpstream } from '@ceros/upstream'
-import { cerosApiKey, cerosEnv } from '@constants/env'
+import { cerosEnv } from '@constants/env'
 import { ARTICLE } from '@host/content-types'
 import { ContentfulHost } from '@host/contentful-host'
 import { FunctionRuntime } from '@host/function-runtime'
@@ -61,11 +61,11 @@ export const test = withHost.extend<{ ceros: StubCeros }>({
   },
 })
 
-/** The real Ceros dev environment. The API key is optional: only the picker needs it. */
+/** The real Ceros dev environment. No API key, so the picker is only in the stubbed tests. */
 export const liveTest = withHost.extend({
   upstream: async ({}, use) => use(new LiveCeros(cerosEnv())),
   contentful: async ({ contentful }, use) => {
-    installOnArticle(contentful, cerosApiKey())
+    installOnArticle(contentful)
     await use(contentful)
   },
 })
