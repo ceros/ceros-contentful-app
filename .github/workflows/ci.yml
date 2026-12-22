@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Type-check, unit tests & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # Node 22: newer npm versions reject the committed lockfile.
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      # --ignore-scripts: `preinstall` builds a sibling checkout that CI does not have.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Type-check
+        run: npx tsc
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  e2e-checks:
+    name: E2E type-check & lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+
+      # The app's own packages too: the suite takes the App SDK types from them.
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix tests/e2e
+
+      - name: Type-check
+        working-directory: tests/e2e
+        run: npm run type-check
+
+      - name: Lint
+        working-directory: tests/e2e
+        run: npm run lint
+
+      - name: Format check
+        working-directory: tests/e2e
+        run: npm run format:check
