@@ -31,7 +31,9 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Type-check
-        run: npx tsc
+        run: |
+          npx tsc
+          npx tsc -p tsconfig.functions.json
 
       - name: Unit tests
         run: npm test

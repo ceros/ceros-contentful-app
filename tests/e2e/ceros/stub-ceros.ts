@@ -92,6 +92,8 @@ export class StubCeros implements CerosUpstream {
     },
     { resourceId: 'folder-empty', name: 'Drafts', children: [] },
   ]
+  /** The most experiences one answer holds, whatever page size the app asks for. */
+  maxPageSize = 1000
   readonly customDomains = new Map<string, CustomDomain>()
   /** Every request the function made, as `METHOD url`. */
   readonly requests: string[] = []
@@ -176,21 +178,37 @@ export class StubCeros implements CerosUpstream {
         isFlexExperience: e.type === 'flex',
         ...e.listing,
       }))
-    return { resources, paging: { total: resources.length, page: 1, pages: 1, pageSize: 1000 } }
+    const pageSize = Math.min(Number(query.get('pageSize') ?? 10), this.maxPageSize)
+    const page = Number(query.get('page') ?? 1)
+    const pages = Math.max(1, Math.ceil(resources.length / pageSize))
+    const pageUrl = (n: number) =>
+      `https://rest.ceros.com/folders/${folderId}/experiences?page=${n}`
+    return {
+      resources: resources.slice((page - 1) * pageSize, page * pageSize),
+      paging: {
+        total: resources.length,
+        page,
+        pages,
+        pageSize,
+        ...(page < pages ? { next: pageUrl(page + 1) } : {}),
+        ...(page > 1 ? { previous: pageUrl(page - 1) } : {}),
+      },
+    }
   }
 
   private player(url: URL): Response {
     if (url.pathname === '/oembed') return this.oembed(url.searchParams.get('url') ?? '')
     const pageUrl = url.origin + url.pathname
     const manifestFor = pageUrl.replace(/(\/page-1)?\/manifest\.v1\.json$/, '')
-    const experience = this.experiences.find((e) => e.url === manifestFor)
+    // Ceros answers 404 for an experience that is not published, as for one that does not exist.
+    const experience = this.experiences.find((e) => e.url === manifestFor && e.published)
     if (!experience) return html('<h1>Not found</h1>', {}, 404)
     if (manifestFor !== pageUrl) return json(this.manifest(experience))
     return this.page(experience)
   }
 
   private page(experience: StubExperience): Response {
-    const { type, url, name, resourceId, published } = experience
+    const { type, url, name, resourceId } = experience
     if (type === 'studio') {
       return html(
         `<script>window.cerosContext = { issue: ${JSON.stringify({ name, resourceId })}, whiteLabeling: true };</script>` +
@@ -199,12 +217,12 @@ export class StubCeros implements CerosUpstream {
     }
     return html(`<ceros-experience-viewer>${name}</ceros-experience-viewer>`, {
       'x-experience-type': 'flex',
-      ...(published ? { 'x-flex-manifest': `${url}/manifest.v1.json` } : {}),
+      'x-flex-manifest': `${url}/manifest.v1.json`,
     })
   }
 
   private oembed(pageUrl: string): Response {
-    const experience = this.experiences.find((e) => e.url === pageUrl)
+    const experience = this.experiences.find((e) => e.url === pageUrl && e.published)
     if (!experience) return json({ message: 'Not found' }, 404)
     const { fullHeight } = this.codes(experience)
     const base = { type: 'rich', version: '1.0', title: experience.name, html: fullHeight }

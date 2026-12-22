@@ -1,4 +1,5 @@
 import type { EmbedStyle } from '@ceros/snippets'
+import type { StubCeros } from '@ceros/stub-ceros'
 import type { CerosAppPage } from '@pages/ceros-app.page'
 import { expect, test } from '@fixtures/fixtures'
 
@@ -8,6 +9,21 @@ async function openCampaigns(app: CerosAppPage): Promise<void> {
   await app.button('Browse Experiences').click()
   await app.picker.folder('Marketing').click()
   await app.picker.folder('Campaigns').click()
+}
+
+/** A third level. The app asks for two at the start, and for more when a folder is opened. */
+function addArchive(ceros: StubCeros): void {
+  ceros.folders[0].children[0].children.push({
+    resourceId: 'folder-archive',
+    name: 'Archive',
+    children: [],
+  })
+  ceros.experiences.push({
+    ...ceros.spring,
+    name: 'Last year',
+    resourceId: 'flex-exp-3',
+    folderId: 'folder-archive',
+  })
 }
 
 test.describe('Experience picker', () => {
@@ -55,6 +71,27 @@ test.describe('Experience picker', () => {
     await expect(app.picker.cards).toHaveCount(1)
     await expect(app.picker.card('Spring launch')).toBeVisible()
     expect(ceros.requests.at(-1)).toMatch(/search=spring/)
+  })
+
+  test('turns the pages of a long folder in the chosen order', async ({ app, ceros }) => {
+    ceros.maxPageSize = 2
+    ceros.experiences.push({ ...ceros.spring, name: 'Winter sale', resourceId: 'flex-exp-2' })
+    await openCampaigns(app)
+    await app.picker.sort.selectOption({ label: 'A-Z' })
+    await expect(app.picker.cards.first()).toHaveAttribute('title', 'Annual report')
+    await expect(app.picker.cards).toHaveCount(2)
+
+    await app.picker.nextPage.click()
+    await expect(app.picker.cards).toHaveCount(1)
+    await expect(app.picker.card('Winter sale')).toBeVisible()
+    expect(ceros.requests.at(-1)).toMatch(/sort=alphabetical_a_to_z/)
+  })
+
+  test('opens a folder that is not in the first answer', async ({ app, ceros }) => {
+    addArchive(ceros)
+    await openCampaigns(app)
+    await app.picker.folder('Archive').click()
+    await expect(app.picker.card('Last year')).toBeVisible()
   })
 
   test('filters by where the experience was made', async ({ app }) => {
@@ -120,6 +157,14 @@ test.describe('Experience picker errors', () => {
     await contentful.openEntry()
     await openCampaigns(app)
     await expect(app.text(/Failed to load experiences/)).toBeVisible()
+  })
+
+  test('a folder whose own folders cannot be read', async ({ contentful, app, ceros }) => {
+    ceros.override(/\/folder-tree\?.*folder=/, () => new Response('down', { status: 500 }))
+    await contentful.openEntry()
+    await openCampaigns(app)
+    await expect(app.text(/Failed to load the folders inside this one/)).toBeVisible()
+    await expect(app.picker.cards).toHaveCount(2)
   })
 
   test('an experience whose embed codes cannot be read', async ({ contentful, app, ceros }) => {

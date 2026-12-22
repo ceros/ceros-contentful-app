@@ -1,6 +1,6 @@
 import type { ContentType } from '@contentful/app-sdk'
 
-export type FieldType = 'Symbol' | 'Text'
+export type FieldType = 'Symbol' | 'Text' | 'RichText'
 
 const link = (linkType: string, id: string) => ({ sys: { type: 'Link', linkType, id } })
 
@@ -28,4 +28,5 @@ export const ARTICLE = contentType('article', 'Article', [
   { id: 'headline', name: 'Headline', type: 'Symbol' },
   { id: 'cerosLink', name: 'Ceros link', type: 'Symbol' },
   { id: 'cerosEmbed', name: 'Ceros embed', type: 'Text' },
+  { id: 'body', name: 'Body', type: 'RichText' },
 ])

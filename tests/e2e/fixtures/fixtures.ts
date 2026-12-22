@@ -30,6 +30,7 @@ const withHost = base.extend<Fixtures>({
 
     restoreFetch()
     expect(host.unexpected, 'calls the Contentful host does not know').toEqual([])
+    expect(runtime.refused, 'what the app manifest does not allow').toEqual([])
   },
   app: async ({ page }, use) => use(new CerosAppPage(page)),
   site: async ({ page }, use) => use(new CustomerSitePage(page)),
@@ -62,8 +63,9 @@ export const test = withHost.extend<{ ceros: StubCeros }>({
 })
 
 /** The real Ceros dev environment. No API key, so the picker is only in the stubbed tests. */
-export const liveTest = withHost.extend({
-  upstream: async ({}, use) => use(new LiveCeros(cerosEnv())),
+export const liveTest = withHost.extend<{ ceros: LiveCeros }>({
+  ceros: async ({}, use) => use(new LiveCeros(cerosEnv())),
+  upstream: async ({ ceros }, use) => use(ceros),
   contentful: async ({ contentful }, use) => {
     installOnArticle(contentful)
     await use(contentful)

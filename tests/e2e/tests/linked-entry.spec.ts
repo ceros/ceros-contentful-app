@@ -34,6 +34,9 @@ const FLEX_SCROLLABLE_BUG = 'The app does not recognise the current Flex Scrolla
 const isFlexScrollable = (type: string, style: EmbedStyle) =>
   type === 'flex' && style === 'scrollable'
 
+/** Remove this once Unlink clears only the fields that the app fills, and reports a failed save. */
+const UNLINK_BUG = 'Unlink clears every field of the entry and hides a failed save'
+
 test.describe('Reopened entry', () => {
   for (const { type, style } of STORED) {
     test(`previews a stored ${type} ${style} embed`, async ({ contentful, app, ceros }) => {
@@ -51,6 +54,26 @@ test.describe('Reopened entry', () => {
     await expect
       .poll(() => contentful.saved)
       .toEqual({ headline: undefined, cerosLink: undefined, cerosEmbed: undefined })
+  })
+
+  test('unlinking keeps the other fields of the entry', async ({ contentful, app, ceros }) => {
+    test.fail(true, UNLINK_BUG)
+    storeStyle(contentful, ceros, 'flex', 'fullHeight')
+    contentful.saved.body = 'My article text'
+    await contentful.openEntry()
+    await app.button('Unlink Experience').click()
+    await expect.poll(() => contentful.saveCount).toBe(1)
+    expect(contentful.saved.body).toBe('My article text')
+  })
+
+  test('says when the unlinked entry cannot be saved', async ({ contentful, app, ceros }) => {
+    test.fail(true, UNLINK_BUG)
+    storeStyle(contentful, ceros, 'flex', 'fullHeight')
+    contentful.failNext('save', 'VersionMismatch')
+    await contentful.openEntry()
+    await app.button('Unlink Experience').click()
+    await expect(app.text(/Couldn't save this entry/)).toBeVisible()
+    expect(contentful.saved.cerosLink).toBe(ceros.spring.url)
   })
 })
 
@@ -151,7 +174,7 @@ test.describe('Change embed style', () => {
     await app.button('Change embed style').click()
     await app.style('scrollable').check()
     await app.button('Use this style').click()
-    await expect(app.button('Refresh Embed Code')).toBeVisible()
+    await expect.poll(() => contentful.saveCount).toBe(1)
     expect(contentful.saved.cerosEmbed).toBe(ceros.codes(ceros.spring).scrollable)
 
     await site.publish(String(contentful.saved.cerosEmbed))

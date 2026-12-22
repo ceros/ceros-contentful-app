@@ -46,4 +46,21 @@ export class LiveCeros implements CerosUpstream {
       route.continue({ url: this.toEnv(route.request().url()) }),
     )
   }
+
+  /** Serves an account from a customer's own domain, with the CORS headers that Ceros sends. */
+  async addCustomDomain(context: BrowserContext, domain: string, account: string): Promise<void> {
+    await context.route(`https://${domain}/**`, async (route) => {
+      const url = new URL(route.request().url())
+      url.hostname = `${account}.ceros.site`
+      const response = await route.fetch({ url: this.toEnv(url.href) })
+      const manifest = response.headers()['x-flex-manifest']
+      await route.fulfill({
+        response,
+        headers: {
+          ...response.headers(),
+          ...(manifest ? { 'x-flex-manifest': this.toProduction(manifest) } : {}),
+        },
+      })
+    })
+  }
 }

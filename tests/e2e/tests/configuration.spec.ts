@@ -70,12 +70,34 @@ test.describe('First install', () => {
     })
   })
 
+  test('keeps the editors of other content types', async ({ contentful, app }) => {
+    contentful.contentTypes = [ARTICLE]
+    const page = { editors: { position: 2 } }
+    contentful.installation = { parameters: {}, targetState: { EditorInterface: { page } } }
+    await contentful.openConfigScreen()
+    await app.config.contentType.selectOption({ label: 'Article' })
+    await expect(app.config.assignEditor).toBeChecked()
+    await app.config.titleField.selectOption({ label: 'Headline' })
+    await app.config.urlField.selectOption({ label: 'Ceros link' })
+    await app.config.embedCodeField.selectOption({ label: 'Ceros embed' })
+
+    expect(await contentful.saveConfiguration()).toBe(true)
+    expect(contentful.installation.targetState).toEqual({
+      EditorInterface: { page, article: { editors: { position: 0 } } },
+    })
+  })
+
   test('offers each field only where its type fits', async ({ contentful, app }) => {
     contentful.contentTypes = [ARTICLE]
     await contentful.openConfigScreen()
     await app.config.contentType.selectOption({ label: 'Article' })
 
     await expect(app.config.titleField.getByRole('option')).toHaveText([
+      /Select/,
+      'Headline',
+      'Ceros link',
+    ])
+    await expect(app.config.urlField.getByRole('option')).toHaveText([
       /Select/,
       'Headline',
       'Ceros link',

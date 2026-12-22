@@ -85,6 +85,10 @@ class ExperiencePickerModule {
     return this.root.getByTitle(name, { exact: true })
   }
 
+  get nextPage(): Locator {
+    return this.root.getByRole('button', { name: /next/i })
+  }
+
   get cards(): Locator {
     return this.root.locator('button[title]')
   }

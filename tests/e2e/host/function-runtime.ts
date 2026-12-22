@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -14,17 +14,24 @@ const nativeImport = new Function('url', 'return import(url)') as (
 ) => Promise<{ handler: Handler }>
 
 /** The build is an ES module named `.js`, so it is loaded from an `.mjs` copy. */
-function loadBuiltFunction(): Promise<{ handler: Handler }> {
-  const copy = path.join(mkdtempSync(path.join(tmpdir(), 'ceros-function-')), 'ceros-api.mjs')
-  copyFileSync(BUILT_FUNCTION, copy)
-  return nativeImport(pathToFileURL(copy).href)
+async function loadBuiltFunction(): Promise<{ handler: Handler }> {
+  const directory = mkdtempSync(path.join(tmpdir(), 'ceros-function-'))
+  try {
+    const copy = path.join(directory, 'ceros-api.mjs')
+    copyFileSync(BUILT_FUNCTION, copy)
+    return await nativeImport(pathToFileURL(copy).href)
+  } finally {
+    rmSync(directory, { recursive: true })
+  }
 }
 
 /**
  * Runs the built Contentful Function the way Contentful does: with the parameters and the
- * network hosts that contentful-app-manifest.json declares, and no others.
+ * network hosts that contentful-app-manifest.json declares, and no others. What it refuses is
+ * recorded in `refused`, because the app can hide the error, and the fixture fails the test on it.
  */
 export class FunctionRuntime {
+  readonly refused: string[] = []
   private readonly module = loadBuiltFunction()
 
   constructor(private readonly ceros: CerosUpstream) {}
@@ -52,7 +59,7 @@ export class FunctionRuntime {
       const request = new Request(input, init)
       const { hostname } = new URL(request.url)
       if (!isAllowedNetwork(hostname)) {
-        return Promise.reject(new Error(`${hostname} is not in the manifest's allowNetworks`))
+        return Promise.reject(this.refuse(`${hostname} is not in the manifest's allowNetworks`))
       }
       return this.ceros.fetch(request)
     }
@@ -61,15 +68,22 @@ export class FunctionRuntime {
     }
   }
 
+  private refuse(reason: string): Error {
+    this.refused.push(reason)
+    return new Error(reason)
+  }
+
   private checkParameters(parameters: Record<string, unknown>): void {
     const declared = new Map(action.parameters.map((p) => [p.id, p]))
     for (const [id, value] of Object.entries(parameters)) {
-      if (!declared.has(id)) throw new Error(`App Action parameter "${id}" is not in the manifest`)
-      if (typeof value !== 'string') throw new Error(`App Action parameter "${id}" is not a string`)
+      if (!declared.has(id))
+        throw this.refuse(`App Action parameter "${id}" is not in the manifest`)
+      if (typeof value !== 'string')
+        throw this.refuse(`App Action parameter "${id}" is not a string`)
     }
     for (const { id, required } of declared.values()) {
       if (required && !(id in parameters))
-        throw new Error(`App Action parameter "${id}" is missing`)
+        throw this.refuse(`App Action parameter "${id}" is missing`)
     }
   }
 }

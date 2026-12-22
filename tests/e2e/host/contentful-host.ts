@@ -57,6 +57,7 @@ export class ContentfulHost {
   private location: ConnectMessage['location'] = 'entry-editor'
   private failures = new Map<'save' | 'createContentType' | 'appAction', string>()
   private configureResult: ((result: ConfigureResult) => void) | null = null
+  private appIsReady: (() => void) | null = null
 
   constructor(
     private readonly page: Page,
@@ -79,7 +80,12 @@ export class ContentfulHost {
 
   async openConfigScreen(): Promise<void> {
     this.location = 'app-config'
+    // Contentful covers the screen until the app says that it is ready.
+    const ready = new Promise<void>((resolve) => {
+      this.appIsReady = resolve
+    })
     await this.page.goto(HOST_URL)
+    await ready
   }
 
   async openEntry(): Promise<void> {
@@ -132,9 +138,11 @@ export class ContentfulHost {
   }
 
   private async push(method: string, ...params: unknown[]): Promise<void> {
+    const pushed = { method, params }
+    this.sentToApp.push(JSON.stringify(pushed))
     await this.page.evaluate(
       (message) => (window as unknown as { postToApp(m: unknown): void }).postToApp(message),
-      { method, params },
+      pushed,
     )
   }
 
@@ -171,7 +179,7 @@ export class ContentfulHost {
         if (params[0] === 'save') return this.save()
         break
       case 'callAppMethod':
-        if (params[0] === 'setReady') return undefined
+        if (params[0] === 'setReady') return this.appIsReady?.()
         if (params[0] === 'getParameters') return this.visibleParameters()
         if (params[0] === 'getCurrentState') return this.installation?.targetState ?? null
         break
@@ -209,6 +217,11 @@ export class ContentfulHost {
         return { sys: { type: 'Array' }, items: this.contentTypes, total: this.contentTypes.length }
       case 'ContentType.createWithId': {
         this.failIfAsked('createContentType')
+        if (this.contentTypes.some((type) => type.sys.id === params.contentTypeId)) {
+          return this.reject(
+            `${entityType}.${verb} for "${String(params.contentTypeId)}", which exists`,
+          )
+        }
         const created = {
           ...(payload as ContentType),
           sys: { id: params.contentTypeId, type: 'ContentType', version: 1 },
@@ -226,6 +239,9 @@ export class ContentfulHost {
         return { sys: { type: 'Array' }, items: this.actionIsInstalled ? [installed] : [] }
       }
       case 'AppActionCall.createWithResult': {
+        if (params.appActionId !== action.id || params.appDefinitionId !== APP_ID) {
+          return this.reject(`${entityType}.${verb} ${JSON.stringify(params)}`)
+        }
         const failure = this.failures.get('appAction')
         this.failures.delete('appAction')
         if (failure) return { sys: { status: 'failed', error: { message: failure } } }

@@ -1,4 +1,4 @@
-import type { EmbedStyle } from '@ceros/snippets'
+import { type EmbedStyle, flexSnippets } from '@ceros/snippets'
 import { TIMEOUTS } from '@constants/timeouts'
 import { expect, liveTest as test } from '@fixtures/fixtures'
 
@@ -8,6 +8,8 @@ import { expect, liveTest as test } from '@fixtures/fixtures'
  */
 const EXPERIENCE_URL = 'https://automation.ceros.site/inclusion-and-leadership'
 const STYLES: EmbedStyle[] = ['fullHeight', 'inline']
+
+const withoutUrls = (code: string) => code.replace(/https:[^"]*/g, '<url>')
 
 for (const style of STYLES) {
   test(`links a published Flex experience as ${style} and renders it`, async ({
@@ -25,14 +27,24 @@ for (const style of STYLES) {
     await expect(site.experience(style)).toBeVisible({ timeout: TIMEOUTS.LONG })
   })
 
-  test(`recognises the live ${style} code as ${style}`, async ({ contentful, app }) => {
+  test(`the stub's ${style} code matches the live one`, async ({ contentful, app }) => {
     await contentful.openEntry()
     await app.link(EXPERIENCE_URL)
     await app.insert(style)
-    await app.button('Change embed style').click()
-    await expect(app.style(style)).toBeChecked()
+    await expect.poll(() => contentful.saveCount).toBe(1)
+    expect(withoutUrls(String(contentful.saved.cerosEmbed))).toBe(
+      withoutUrls(flexSnippets(EXPERIENCE_URL)[style]),
+    )
   })
 }
+
+test('finds an experience behind a custom domain', async ({ context, contentful, app, ceros }) => {
+  await ceros.addCustomDomain(context, 'look.example.com', 'automation')
+  await contentful.openEntry()
+  await app.link('https://look.example.com/inclusion-and-leadership')
+  await app.insert()
+  await expect.poll(() => contentful.saved.cerosLink).toBe(EXPERIENCE_URL)
+})
 
 test('refuses an experience that is not there', async ({ contentful, app }) => {
   await contentful.openEntry()

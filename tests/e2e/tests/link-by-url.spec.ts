@@ -40,6 +40,7 @@ test.describe('Link by URL', () => {
     await expect(app.frame.getByRole('heading', { name: 'Annual report' })).toBeVisible()
     await app.insert()
     await expect(app.preview('fullHeight')).toHaveText('Annual report')
+    await expect.poll(() => contentful.saveCount).toBe(1)
 
     expect(contentful.saved).toEqual({
       headline: 'Annual report',
@@ -135,7 +136,7 @@ test.describe('URLs that cannot be linked', () => {
     ceros.spring.published = false
     await contentful.openEntry()
     await app.link(ceros.spring.url)
-    await expect(app.text(/isn't published yet/)).toBeVisible()
+    await expect(app.text(/The experience URL is invalid.*is published/)).toBeVisible()
   })
 
   test('any URL while Contentful cannot run the function', async ({ contentful, app, ceros }) => {

@@ -11,23 +11,26 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Ceros changes when this repository does not. This run compares the stubs with the real one.
+  schedule:
+    - cron: '0 11 * * 1-5'
 
 permissions:
   contents: read
 
 concurrency:
   group: e2e-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
     name: Playwright e2e (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        project: [stubbed, live]
+        project: ${{ fromJSON(github.event_name == 'schedule' && '["live"]' || '["stubbed", "live"]') }}
     steps:
       - uses: actions/checkout@v5
 
