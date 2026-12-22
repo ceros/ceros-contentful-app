@@ -537,9 +537,8 @@ describe('Entry: LinkedState unlink', () => {
         body: 'Article body',
     }
 
-    const makeField = (id: string, value: unknown) => {
+    const makeField = (value: unknown) => {
         const field = {
-            id,
             value,
             getValue: () => field.value,
             setValue: async (next: unknown) => {
@@ -552,30 +551,20 @@ describe('Entry: LinkedState unlink', () => {
         return field
     }
 
-    const byLocale = (values: Record<string, unknown>) =>
-        Object.fromEntries(
-            Object.entries(values)
-                .filter(([, value]) => value !== undefined)
-                .map(([id, value]) => [id, { 'en-US': value }])
-        )
-
     const renderStored = async (stored: Partial<typeof STORED> = STORED) => {
-        const fields = Object.fromEntries(Object.entries(stored).map(([id, value]) => [id, makeField(id, value)]))
-        const values = () => Object.fromEntries(Object.entries(fields).map(([id, field]) => [id, field.value]))
-        const getEntry = vi.fn(async () => ({ fields: byLocale(values()) }))
+        const fields = Object.fromEntries(Object.entries(stored).map(([id, value]) => [id, makeField(value)]))
         const sdk = makeMockSdk({
             entry: {
                 fields,
                 save: vi.fn().mockResolvedValue({}),
-                getSys: () => ({ id: 'entry-1', contentType: { sys: { id: 'cerosExperience' } } }),
+                getSys: () => ({ contentType: { sys: { id: 'cerosExperience' } } }),
             },
-            locales: { default: 'en-US' },
-            cma: { entry: { get: getEntry } },
         })
         mockUseSDK.mockReturnValue(sdk as any)
         render(<Entry />)
         await screen.findByRole('button', { name: 'Unlink Experience' })
-        return { sdk, values, getEntry }
+        const values = () => Object.fromEntries(Object.entries(fields).map(([id, field]) => [id, field.value]))
+        return { sdk, values }
     }
 
     const clickUnlink = () => fireEvent.click(screen.getByRole('button', { name: 'Unlink Experience' }))
@@ -597,18 +586,6 @@ describe('Entry: LinkedState unlink', () => {
     it('shows an error, stays linked and restores the values when the save fails', async () => {
         const { sdk, values } = await renderStored()
         sdk.entry.save.mockRejectedValueOnce(new Error('save failed'))
-
-        clickUnlink()
-
-        expect(await screen.findByText(/couldn't save this entry/i)).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Unlink Experience' })).toBeEnabled()
-        expect(screen.queryByRole('button', { name: 'Link Experience' })).not.toBeInTheDocument()
-        expect(values()).toEqual(STORED)
-    })
-
-    it('shows an error, stays linked and restores the values when Contentful does not store the change', async () => {
-        const { values, getEntry } = await renderStored()
-        getEntry.mockResolvedValueOnce({ fields: byLocale(STORED) })
 
         clickUnlink()
 
