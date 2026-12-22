@@ -511,7 +511,7 @@ describe('Entry — LinkedState (experience linked)', () => {
         })
     })
 
-    it('clears all entry fields when unlinking', async () => {
+    it('clears the three mapped fields when unlinking', async () => {
         const sdk = makeLinkedSdk(CEROS_EMBED_CODE)
         mockUseSDK.mockReturnValue(sdk as any)
 
@@ -527,6 +527,99 @@ describe('Entry — LinkedState (experience linked)', () => {
         })
     })
 
+})
+
+describe('Entry: LinkedState unlink', () => {
+    const STORED = {
+        title: 'My Experience',
+        url: 'https://view.ceros.com/account/experience',
+        embedCode: CEROS_EMBED_CODE,
+        body: 'Article body',
+    }
+
+    const makeField = (value: unknown) => {
+        const field = {
+            value,
+            getValue: () => field.value,
+            setValue: async (next: unknown) => {
+                field.value = next
+            },
+            removeValue: async () => {
+                field.value = undefined
+            },
+        }
+        return field
+    }
+
+    const renderStored = async (stored: Partial<typeof STORED> = STORED) => {
+        const fields = Object.fromEntries(Object.entries(stored).map(([id, value]) => [id, makeField(value)]))
+        const sdk = makeMockSdk({
+            entry: {
+                fields,
+                save: vi.fn().mockResolvedValue({}),
+                getSys: () => ({ contentType: { sys: { id: 'cerosExperience' } } }),
+            },
+        })
+        mockUseSDK.mockReturnValue(sdk as any)
+        render(<Entry />)
+        await screen.findByRole('button', { name: 'Unlink Experience' })
+        const values = () => Object.fromEntries(Object.entries(fields).map(([id, field]) => [id, field.value]))
+        return { sdk, values }
+    }
+
+    const clickUnlink = () => fireEvent.click(screen.getByRole('button', { name: 'Unlink Experience' }))
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+    })
+
+    it('keeps the value of a field that is not mapped to the app', async () => {
+        const { sdk, values } = await renderStored()
+
+        clickUnlink()
+
+        expect(await screen.findByRole('button', { name: 'Link Experience' })).toBeInTheDocument()
+        expect(sdk.entry.save).toHaveBeenCalledTimes(1)
+        expect(values()).toEqual({ title: undefined, url: undefined, embedCode: undefined, body: 'Article body' })
+    })
+
+    it('shows an error, stays linked and restores the values when the save fails', async () => {
+        const { sdk, values } = await renderStored()
+        sdk.entry.save.mockRejectedValueOnce(new Error('save failed'))
+
+        clickUnlink()
+
+        expect(await screen.findByText(/couldn't save this entry/i)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Unlink Experience' })).toBeEnabled()
+        expect(screen.queryByRole('button', { name: 'Link Experience' })).not.toBeInTheDocument()
+        expect(values()).toEqual(STORED)
+    })
+
+    it('unlinks when the mapped URL field no longer exists on the content type', async () => {
+        const { title, embedCode } = STORED
+        const { values } = await renderStored({ title, embedCode })
+
+        clickUnlink()
+
+        expect(await screen.findByRole('button', { name: 'Link Experience' })).toBeInTheDocument()
+        expect(values()).toEqual({ title: undefined, embedCode: undefined })
+    })
+
+    it('does not let a style be applied while the unlink is saving', async () => {
+        mockFindCerosActionId.mockResolvedValue('action-1')
+        mockCallCerosAction.mockResolvedValue({
+            data: { isFlex: false, name: STORED.title, url: STORED.url, embedCodes: { fullHeight: CEROS_EMBED_CODE } },
+        })
+        const { sdk } = await renderStored()
+        fireEvent.click(screen.getByRole('button', { name: /change embed style/i }))
+        const useStyle = await screen.findByRole('button', { name: /use this style/i })
+        expect(useStyle).toBeEnabled()
+        sdk.entry.save.mockReturnValue(new Promise(() => {}))
+
+        clickUnlink()
+
+        await waitFor(() => expect(useStyle).toBeDisabled())
+    })
 })
 
 describe('Entry — LinkedState refresh and embed style', () => {
