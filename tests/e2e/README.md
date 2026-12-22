@@ -33,7 +33,7 @@ names, so `ceros/live-ceros.ts` sends those requests to the dev environment.
 
 ## Running
 
-Use Node 22. Newer npm versions reject the lockfile of the app.
+Use Node 22, the version that CI uses.
 
 ```bash
 npm ci --ignore-scripts && npm run build   # in the repository root
