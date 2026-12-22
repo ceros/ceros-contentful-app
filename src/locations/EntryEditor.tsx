@@ -283,15 +283,30 @@ function LinkedState({ entry, setLinked, parameters }: StateProps) {
     // Unlinks the experience from the entry
     const unlinkExperience = async () => {
         setUnlinkLoading(true)
-        setLinked(false)
+        setIsRefreshError(false)
+        setIsSaveError(false)
+        setStyleUnavailable(null)
+        setUnreachableUrl(null)
 
-        for (const field of Object.values(entry.fields)) {
-            field.removeValue()
-        }
+        // A mapped field can be missing if it was deleted from the content type
+        // after the app was configured.
+        const previousValues = [parameters.titleFieldId, parameters.urlFieldId, parameters.embedCodeFieldId]
+            .map((id) => entry.fields[id])
+            .filter(Boolean)
+            .map((field) => ({ field, value: field.getValue() }))
 
-        entry.save().then(() => {
+        previousValues.forEach(({ field }) => field.removeValue())
+
+        try {
+            await entry.save()
             setUnlinkLoading(false)
-        })
+            setLinked(false)
+        } catch (err) {
+            console.error('Failed to unlink experience:', err)
+            setIsSaveError(true)
+            setUnlinkLoading(false)
+            previousValues.forEach(({ field, value }) => restoreField(field, value))
+        }
     }
 
     // State for refreshing embed code
@@ -301,8 +316,8 @@ function LinkedState({ entry, setLinked, parameters }: StateProps) {
     // matching variant. The message is specifically about the experience being
     // unreachable/unpublished, so it must never fire for a save problem.
     const [isRefreshError, setIsRefreshError] = useState(false)
-    // Set by a failed entry.save() — from refreshEmbedCode's write or
-    // applyStyle's write. Kept separate from isRefreshError so a save or
+    // Set by a failed entry.save() in unlinkExperience, refreshEmbedCode or
+    // applyStyle. Kept separate from isRefreshError so a save or
     // version-conflict failure never shows advice ("unlink and relink") that's
     // meant for an unresolvable experience — see EmptyState's
     // saveError/resolveError split, which this mirrors.
@@ -628,7 +643,7 @@ function LinkedState({ entry, setLinked, parameters }: StateProps) {
                             onInsert={(nextEmbedCode) => applyStyle(nextEmbedCode)}
                             onBack={() => setConfirming(null)}
                             insertLabel="Use this style"
-                            isBusy={applyingStyle}
+                            isBusy={applyingStyle || unlinkLoading}
                         />
                     ) : (
                         <EmbedPreview embedCode={embedCode} />
