@@ -1,0 +1,75 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      ceros_env:
+        description: Ceros dev environment the live specs target
+        type: string
+        default: latest
+  # No path filter, so that both checks report on every PR and can be made required.
+  pull_request:
+  push:
+    branches: [main]
+  # Ceros changes when this repository does not. This run compares the stubs with the real one.
+  schedule:
+    - cron: '0 11 * * 1-5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: Playwright e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(github.event_name == 'schedule' && '["live"]' || '["stubbed", "live"]') }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+
+      # --ignore-scripts: `preinstall` builds a sibling checkout that CI does not have.
+      - name: Install and build the app
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
+      - name: Install e2e dependencies
+        working-directory: tests/e2e
+        run: npm ci
+
+      - name: Install Chrome for Playwright
+        working-directory: tests/e2e
+        run: npx playwright install --with-deps chrome
+
+      - name: Run the suite
+        working-directory: tests/e2e
+        env:
+          E2E_CEROS_ENV: ${{ inputs.ceros_env || 'latest' }}
+        run: npm test -- --project=${{ matrix.project }} --reporter=list,html
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+          retention-days: 7
+          if-no-files-found: ignore
