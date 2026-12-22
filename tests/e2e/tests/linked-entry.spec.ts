@@ -70,6 +70,20 @@ test.describe('Reopened entry', () => {
     await expect(app.text(/Couldn't save this entry/)).toBeVisible()
     expect(contentful.saved.cerosLink).toBe(ceros.spring.url)
   })
+
+  for (const state of ['archived', 'deleted'] as const) {
+    test(`stays linked when the entry was ${state}`, async ({ contentful, app, ceros }) => {
+      storeStyle(contentful, ceros, 'flex', 'fullHeight')
+      const stored = { ...contentful.saved }
+      await contentful.openEntry()
+      await expect(app.preview('fullHeight')).toHaveText(ceros.spring.name)
+      contentful.entryState = state
+      await app.button('Unlink Experience').click()
+      await expect(app.text(/Couldn't save this entry/)).toBeVisible()
+      await expect(app.button('Unlink Experience')).toBeEnabled()
+      await expect.poll(() => contentful.draft).toEqual(stored)
+    })
+  }
 })
 
 test.describe('Refresh', () => {

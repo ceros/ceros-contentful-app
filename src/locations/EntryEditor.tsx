@@ -299,6 +299,11 @@ function LinkedState({ entry, setLinked, parameters }: StateProps) {
 
         try {
             await entry.save()
+            // save() can resolve when Contentful refuses the change, for example on an archived entry.
+            const stored = await sdk.cma.entry.get({ entryId: entry.getSys().id })
+            if (previousValues.some(({ field }) => stored.fields[field.id]?.[sdk.locales.default] !== undefined)) {
+                throw new Error('Contentful did not store the change')
+            }
             setUnlinkLoading(false)
             setLinked(false)
         } catch (err) {

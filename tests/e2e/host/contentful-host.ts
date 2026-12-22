@@ -47,6 +47,8 @@ export class ContentfulHost {
   /** The entry as stored. Unsaved edits live only in `draft`. */
   saved: Record<string, unknown> = {}
   draft: Record<string, unknown> = {}
+  /** Contentful drops a save to an archived or deleted entry without failing the call. */
+  entryState: 'editable' | 'archived' | 'deleted' = 'editable'
   saveCount = 0
   entryContentTypeId = ''
   actionIsInstalled = true
@@ -202,6 +204,7 @@ export class ContentfulHost {
 
   private save(): void {
     this.failIfAsked('save')
+    if (this.entryState !== 'editable') return
     this.saved = { ...this.draft }
     this.saveCount += 1
   }
@@ -213,6 +216,14 @@ export class ContentfulHost {
     payload,
   }: CmaRequest): Promise<unknown> {
     switch (`${entityType}.${verb}`) {
+      case 'Entry.get': {
+        if (this.entryState === 'deleted') throw new Error('The resource could not be found.')
+        const stored = Object.entries(this.saved).filter(([, value]) => value !== undefined)
+        return {
+          sys: { id: params.entryId, type: 'Entry' },
+          fields: Object.fromEntries(stored.map(([field, value]) => [field, { [LOCALE]: value }])),
+        }
+      }
       case 'ContentType.getMany':
         return { sys: { type: 'Array' }, items: this.contentTypes, total: this.contentTypes.length }
       case 'ContentType.createWithId': {
