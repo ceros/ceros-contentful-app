@@ -23,7 +23,7 @@ type CmaRequest = { entityType: string; action: string; params: Parameters; payl
 type ConfigureResult = { parameters: Parameters; targetState: unknown } | false
 
 const HOST_PAGE = `<!doctype html><title>Contentful</title>
-<style>body{margin:0}iframe{border:0;width:100%;height:2400px}</style>
+<style>body{margin:0}iframe{border:0;width:100%;height:100vh;display:block}</style>
 <iframe id="app" title="Ceros app" src="${APP_URL}"></iframe>
 <script>
   const frame = document.getElementById('app')

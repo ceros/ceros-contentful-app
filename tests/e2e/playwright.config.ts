@@ -19,6 +19,9 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     channel: 'chrome',
+    // The app, its preview and the host are on different sites. In separate processes, Chrome can
+    // send a click to the wrong frame just after the layout changes.
+    launchOptions: { args: ['--disable-site-isolation-trials'] },
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
